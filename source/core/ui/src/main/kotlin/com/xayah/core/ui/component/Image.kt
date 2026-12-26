@@ -62,10 +62,16 @@ fun PackageIconImage(icon: ImageVector? = null, packageName: String, shape: Shap
                 val iconDrawable = runCatching { context.packageManager.getApplicationIcon(packageName) }.getOrNull()
                 if (iconDrawable != null) {
                     if (inCircleShape) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && iconDrawable is AdaptiveIconDrawable) {
-                            iconBackground = LayerDrawable(arrayOf(iconDrawable.background, iconDrawable.foreground))
-                        } else {
-                            iconBackground = null
+                        // AdaptiveIconDrawable layers can be null on some Android 8.x devices
+                        // (LayerDrawable throws NPE when a layer is null), so only build a
+                        // LayerDrawable when both layers are present and fall back safely.
+                        iconBackground = null
+                        val adaptiveBackground = (iconDrawable as? AdaptiveIconDrawable)?.background
+                        val adaptiveForeground = (iconDrawable as? AdaptiveIconDrawable)?.foreground
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && adaptiveBackground != null && adaptiveForeground != null) {
+                            iconBackground = runCatching { LayerDrawable(arrayOf(adaptiveBackground, adaptiveForeground)) }.getOrNull()
+                        }
+                        if (iconBackground == null) {
                             iconForeground = iconDrawable
                         }
                     } else {

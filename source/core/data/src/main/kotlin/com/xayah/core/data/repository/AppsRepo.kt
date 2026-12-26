@@ -354,9 +354,16 @@ class AppsRepo @Inject constructor(
                 val iconPath: String
                 val icon: Drawable?
                 val iconDrawable = runCatching { context.packageManager.getApplicationIcon(pkg.packageName) }.getOrElse { AppCompatResources.getDrawable(context, android.R.drawable.sym_def_app_icon) }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && iconDrawable is AdaptiveIconDrawable) {
+                val adaptiveBackground = (iconDrawable as? AdaptiveIconDrawable)?.background
+                val adaptiveForeground = (iconDrawable as? AdaptiveIconDrawable)?.foreground
+                val layerIcon = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && adaptiveBackground != null && adaptiveForeground != null) {
+                    runCatching { LayerDrawable(arrayOf(adaptiveBackground, adaptiveForeground)) }.getOrNull()
+                } else {
+                    null
+                }
+                if (layerIcon != null) {
                     iconPath = pathUtil.getPackageIconPath(info.packageName, true)
-                    icon = LayerDrawable(arrayOf(iconDrawable.background, iconDrawable.foreground))
+                    icon = layerIcon
                 } else {
                     iconPath = pathUtil.getPackageIconPath(info.packageName, false)
                     icon = iconDrawable
